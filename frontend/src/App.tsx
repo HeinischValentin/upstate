@@ -14,6 +14,16 @@ const EXAMPLE_CHECKERS: CheckerStatus[] = [
     error: null,
   },
   {
+    type: 'TrueNAS Apps',
+    update_available: true,
+    updates: [
+      { name: 'immich', current_version: '1.2.15 (v1.119.1)', new_version: '1.3.2 (v1.121.0)' },
+      { name: 'nextcloud', current_version: '1.4.8 (30.0.2)', new_version: '1.5.0 (30.0.4)' },
+      { name: 'ghcr.io/home-assistant/home-assistant', current_version: '2024.11.3', new_version: '2024.12.1' },
+    ],
+    error: null,
+  },
+  {
     type: 'Home Assistant',
     update_available: false,
     updates: [],
@@ -97,37 +107,75 @@ export default function App() {
     })()
   }, [])
 
+  const statuses = checkers.map((c) => c.status)
+  const summary = {
+    updates: statuses.reduce((n, s) => n + (s && !s.error ? s.updates.length : 0), 0),
+    errors: statuses.filter((s) => s?.error).length,
+    ok: statuses.filter((s) => s && !s.error && !s.update_available).length,
+  }
+  const showSummary = !error && checkers.length > 0
+
   return (
     <div className="app">
       <header className="app-header">
-        <div className="header-title">
-          <img src="/favicon.svg" alt="Upstate logo" className="header-logo" />
-          <h1>Upstate</h1>
-        </div>
-        <div className="header-right">
-          {lastRefresh && (
-            <span className="last-refresh">
-              Last refreshed: {lastRefresh.toLocaleTimeString()}
-            </span>
-          )}
-          <button className="refresh-btn" onClick={loadCheckers} disabled={refreshing}>
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
+        <div className="header-inner">
+          <div className="header-title">
+            <img src="/favicon.svg" alt="" className="header-logo" />
+            <h1>Upstate</h1>
+          </div>
+          <div className="header-right">
+            {lastRefresh && (
+              <span className="last-refresh" title={lastRefresh.toLocaleString()}>
+                <span className="last-refresh-label">Updated </span>
+                {lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
+            <button
+              className="refresh-btn"
+              onClick={loadCheckers}
+              disabled={refreshing}
+              aria-label="Refresh"
+            >
+              <svg
+                className={`refresh-icon${refreshing ? ' spinning' : ''}`}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+              </svg>
+              <span className="refresh-label">{refreshing ? 'Refreshing' : 'Refresh'}</span>
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="app-main">
+        {showSummary && (
+          <div className="summary" aria-live="polite">
+            <div className="summary-item summary-updates">
+              <span className="summary-value">{summary.updates}</span>
+              <span className="summary-label">update{summary.updates !== 1 ? 's' : ''} available</span>
+            </div>
+            <div className="summary-item summary-ok">
+              <span className="summary-value">{summary.ok}</span>
+              <span className="summary-label">up to date</span>
+            </div>
+            <div className="summary-item summary-errors">
+              <span className="summary-value">{summary.errors}</span>
+              <span className="summary-label">error{summary.errors !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+        )}
+
         {loadingList && checkers.length === 0 && !error && (
-          <div className="status-message">Loading...</div>
+          <div className="status-message">Loading…</div>
         )}
 
         {error && (
           <>
-            <div className="status-message error">
-              Could not reach the API: {error}
-            </div>
-            <div className="status-message example-notice">
-              Showing example data.
+            <div className="notice notice-error">
+              <strong>Could not reach the API:</strong> {error}
+              <span className="notice-sub">Showing example data.</span>
             </div>
             <div className="card-grid">
               {EXAMPLE_CHECKERS.map((c) => (
